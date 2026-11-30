@@ -48,6 +48,42 @@ export function getDateRange(period: PresetId): DateRange {
   }
 }
 
+/** 입금 구분 이름: 기간 시작 전에 접수한 건의 잔금인지, 기간 안에 접수한 건의 결제인지 */
+export const BACK_PAYMENT_LABEL = "지난 접수 잔금";
+
+/** 기간 안에 접수한 건의 결제 이름 (하루만 볼 때는 '오늘 접수' / '그날 접수') */
+export function currentReceptionLabel(range: DateRange): string {
+  if (range.from !== range.to) return "이번 기간 접수";
+  return range.from === toLocalDateString(new Date()) ? "오늘 접수" : "그날 접수";
+}
+
+export type MethodKey = "card" | "cash" | "transfer" | "other";
+
+export const METHOD_KEYS: { key: MethodKey; label: string }[] = [
+  { key: "card", label: "카드" },
+  { key: "cash", label: "현금" },
+  { key: "transfer", label: "이체" },
+  { key: "other", label: "기타" },
+];
+
+/** 저장된 결제 수단(영문 코드, 예전 버전의 한글 값)을 합계용 분류로 */
+export function methodKey(method: string | null): MethodKey {
+  switch (method?.trim().toLowerCase()) {
+    case "card":
+    case "카드":
+      return "card";
+    case "cash":
+    case "현금":
+      return "cash";
+    case "transfer":
+    case "계좌이체":
+    case "이체":
+      return "transfer";
+    default:
+      return "other";
+  }
+}
+
 /**
  * 결제 수단에 따른 뱃지 UI를 렌더링하는 컴포넌트입니다.
  */

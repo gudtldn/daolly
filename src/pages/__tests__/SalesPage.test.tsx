@@ -56,7 +56,7 @@ describe("SalesPage", () => {
   it("기본 탭(매출 요약)이 활성화된 상태로 렌더링된다", () => {
     renderWithRouter(<SalesPage />);
     expect(screen.getByRole("button", { name: /매출 요약/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /거래 내역/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /입금 내역/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /미수금 관리/ })).toBeInTheDocument();
   });
 
@@ -69,12 +69,13 @@ describe("SalesPage", () => {
     expect(screen.getByText("오늘 접수한 금액", { selector: "p" })).toBeInTheDocument();
   });
 
-  it("'거래 내역' 탭 클릭 시 해당 콘텐츠가 표시된다", async () => {
+  it("'입금 내역' 탭 클릭 시 해당 콘텐츠가 표시된다", async () => {
     const user = userEvent.setup();
     renderWithRouter(<SalesPage />);
 
-    await user.click(screen.getByRole("button", { name: /거래 내역/ }));
-    expect(screen.getByText("상세 결제 내역")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /입금 내역/ }));
+    expect(screen.getByText("받은 돈 내역")).toBeInTheDocument();
+    expect(await screen.findByText("이 기간에 받은 돈이 없습니다.")).toBeInTheDocument();
   });
 
   it("'미수금 관리' 탭 클릭 시 해당 콘텐츠가 표시된다", async () => {
@@ -114,8 +115,10 @@ describe("SalesPage", () => {
 
       expect(await screen.findByText("12,000")).toBeInTheDocument(); // 카드
       expect(screen.getByText("15,000")).toBeInTheDocument(); // 현금 + 이체
-      expect(screen.getByText("20,000원")).toBeInTheDocument(); // 당일 결제분
-      expect(screen.getByText("10,000원")).toBeInTheDocument(); // 미수 수납분
+      expect(screen.getByText("20,000원")).toBeInTheDocument(); // 오늘 접수분
+      expect(screen.getByText("10,000원")).toBeInTheDocument(); // 지난 접수 잔금
+      expect(screen.getByText("오늘 접수")).toBeInTheDocument();
+      expect(screen.getByText("지난 접수 잔금")).toBeInTheDocument();
       expect(salesApi.getRevenueSummary).toHaveBeenCalledWith("2026-03-02", "2026-03-02");
       expect(salesApi.listPaymentRecords).toHaveBeenCalledWith("2026-03-02", "2026-03-02");
     } finally {

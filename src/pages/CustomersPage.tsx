@@ -751,7 +751,12 @@ export function CustomersPage() {
     });
     if (!confirmed) return;
     const deleted = selectedCustomer;
-    await deleteCustomer(deleted.id);
+    try {
+      await deleteCustomer(deleted.id);
+    } catch (e) {
+      toastError("고객을 삭제하지 못했습니다", e);
+      return;
+    }
     await loadCustomers(searchKeyword);
     const { customers: remaining } = useCustomerStore.getState();
     if (remaining.length > 0) select(remaining[0]);
@@ -807,7 +812,12 @@ export function CustomersPage() {
     const paidNote = item.paidAmount > 0 ? ` 받은 금액 ${item.paidAmount.toLocaleString()}원도 매출에서 빠집니다.` : "";
     const confirmed = await showConfirm({ title: "작업 삭제", message: `"${item.description}" 작업을 삭제하시겠습니까?${paidNote}`, confirmText: "삭제", isDestructive: true });
     if (!confirmed) return;
-    await useWorkItemStore.getState().delete(id);
+    try {
+      await useWorkItemStore.getState().delete(id);
+    } catch (e) {
+      toastError("작업을 삭제하지 못했습니다", e);
+      return;
+    }
     loadUnpaid();
     toast.success(`"${item.description}" 작업을 삭제했습니다.`, {
       duration: UNDO_DURATION_MS,
@@ -828,28 +838,34 @@ export function CustomersPage() {
   };
 
   const handleWiChangeStatus = async (id: number, status: WorkItemStatus) => {
-    await useWorkItemStore.getState().updateStatus(id, status);
+    try {
+      await useWorkItemStore.getState().updateStatus(id, status);
+    } catch (e) {
+      toastError("상태를 바꾸지 못했습니다", e);
+      return;
+    }
     loadUnpaid();
   };
 
   const [wiInitialTab, setWiInitialTab] = useState<"info" | "payment">("info");
   const [detailsRefreshId, setDetailsRefreshId] = useState<{ id: number; nonce: number } | null>(null);
 
-  const handleWiPayment = async (id: number) => {
+  // 작업 수정 창 열기 (결제 관리 탭으로 바로 열 수도 있음)
+  const openWorkItemCard = async (id: number, tab: "info" | "payment") => {
+    let full: WorkItemFull;
+    try {
+      full = await workItemApi.get(id);
+    } catch (e) {
+      toastError("작업을 열지 못했습니다", e);
+      return;
+    }
     setWiCardMode("edit");
-    const full = await workItemApi.get(id);
     setEditingWorkItem(full);
-    setWiInitialTab("payment");
+    setWiInitialTab(tab);
     setWiCardOpen(true);
   };
-
-  const handleWiEdit = async (id: number) => {
-    setWiCardMode("edit");
-    const full = await workItemApi.get(id);
-    setEditingWorkItem(full);
-    setWiInitialTab("info");
-    setWiCardOpen(true);
-  };
+  const handleWiPayment = (id: number) => openWorkItemCard(id, "payment");
+  const handleWiEdit = (id: number) => openWorkItemCard(id, "info");
 
   const handleWiCardSave = async (data: ReceiveOrder | AmendOrder) => {
     // 새 접수와 수정 모두 한 번에 저장 (중간에 실패해도 반쯤 저장되지 않음)

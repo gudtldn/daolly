@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Database, FolderOpen, DownloadCloud, UploadCloud, AlertTriangle, History, HardDrive } from "lucide-react";
+import { Database, FolderOpen, DownloadCloud, UploadCloud, AlertTriangle, HardDrive } from "lucide-react";
 import { useDialogStore } from "@/stores/dialogStore";
 import { toast } from "sonner";
 import { LoadingOverlay } from "@/components/LoadingOverlay";
@@ -9,6 +9,7 @@ import type { BackupInfo, BackupKind, BackupSettings } from "@/types";
 import { isRestartDisconnect } from "@/utils/errors";
 import { ErrorNotice } from "@/components/ErrorDetails";
 import { CreditPaymentReview } from "@/pages/settings/CreditPaymentReview";
+import { ClearAllDataDialog } from "@/pages/settings/ClearAllDataDialog";
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -37,8 +38,7 @@ export function DatabaseSettings() {
   const [backupLoading, setBackupLoading] = useState(false);
   const [mirrorLoading, setMirrorLoading] = useState(false);
   const [restoreLoading, setRestoreLoading] = useState(false);
-  const [migrationLoading, setMigrationLoading] = useState(false);
-  const [clearLoading, setClearLoading] = useState(false);
+  const [clearOpen, setClearOpen] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [success, setSuccess] = useState("");
   const { showCustom } = useDialogStore();
@@ -171,106 +171,26 @@ export function DatabaseSettings() {
     }
   };
 
-  const handleLegacyMigration = async () => {
-    try {
-      const selected = await open({
-        multiple: false,
-        filters: [{ name: "SQLite Database", extensions: ["db"] }],
-        title: "예전 고객관리 프로그램의 customer.db 선택",
-      });
-
-      if (!selected) return;
-
-      const confirmed = await showCustom({
-        title: "데이터 가져오기 확인",
-        isDestructive: false,
-        confirmText: "가져오기 시작",
-        cancelText: "취소",
-        customContent: (
-          <div className="space-y-3">
-            <p className="text-sm text-on-surface">
-              선택한 파일에서 데이터를 가져옵니다.
-              기존 데이터가 있는 경우 <strong className="text-primary-600 dark:text-primary-400">자동으로 백업</strong> 후 진행됩니다.
-            </p>
-            <p className="text-sm text-on-surface-muted font-mono bg-surface-elevated px-3 py-2 rounded-lg break-all">
-              {selected}
-            </p>
-            <div className="flex items-start gap-2 bg-primary-50 dark:bg-primary-950 border border-primary-200 dark:border-primary-800 rounded-lg px-4 py-3 text-sm text-primary-700 dark:text-primary-300">
-              <History className="w-4 h-4 mt-0.5 shrink-0" />
-              <span>가져오기가 끝나면 프로그램이 다시 시작됩니다.</span>
-            </div>
-          </div>
-        ),
-      });
-
-      if (!confirmed) return;
-
-      setMigrationLoading(true);
-      setError(null);
-      try {
-        await databaseApi.migrateFromLegacy(selected);
-      } catch (e: unknown) {
-        // 자동 재시작으로 인한 연결 끊김은 에러로 처리하지 않음
-        if (!isRestartDisconnect(e)) throw e;
-      }
-      toast.success("가져오기 완료. 프로그램을 다시 시작합니다.");
-      await loadBackups();
-    } catch (e: unknown) {
-      setError(e);
-    } finally {
-      setMigrationLoading(false);
-    }
-  };
-
-  const handleClearAllData = async () => {
-    const confirmed = await showCustom({
-      title: "전체 데이터 삭제",
-      isDestructive: true,
-      confirmText: "모든 데이터 삭제",
-      cancelText: "취소",
-      customContent: (
-        <div className="space-y-3">
-          <div className="flex items-start gap-2 bg-danger-50 dark:bg-danger-950 border border-danger-200 dark:border-danger-800 rounded-lg px-4 py-3 text-sm text-danger-700 dark:text-danger-300">
-            <AlertTriangle className="w-5 h-5 mt-0.5 shrink-0" />
-            <div className="space-y-1">
-              <p className="font-bold">주의: 모든 데이터가 삭제됩니다.</p>
-              <p className="text-sm">고객 정보, 작업 내역, 매출 기록, 단가표가 모두 지워집니다.</p>
-            </div>
-          </div>
-          <p className="text-sm text-on-surface">
-            삭제 전 <strong className="text-primary-600 dark:text-primary-400">자동으로 백업</strong>이 생성되며,
-            삭제가 끝나면 <strong className="text-primary-600 dark:text-primary-400">프로그램이 다시 시작</strong>됩니다.
-            정말로 모든 데이터를 삭제하시겠습니까?
-          </p>
-        </div>
-      ),
-    });
-
-    if (!confirmed) return;
-
-    setClearLoading(true);
+  // 확인 창에서 '전체 삭제'를 입력하고 누르면 호출됨. 성공하면 프로그램이 다시 시작됨
+  const handleClearAllData = async (confirm: string) => {
     setError(null);
     setSuccess("");
     try {
-      await databaseApi.clearAllData();
-      setSuccess("모든 데이터가 삭제되었습니다. (삭제 전 백업이 생성되었습니다)");
-      await loadBackups();
-      toast.success("초기화 완료");
+      await databaseApi.clearAllData(confirm);
     } catch (e: unknown) {
-      setError(e);
-    } finally {
-      setClearLoading(false);
+      // 재시작으로 인한 연결 끊김은 에러로 처리하지 않음
+      if (!isRestartDisconnect(e)) throw e;
     }
+    setClearOpen(false);
+    toast.success("모든 데이터를 지웠습니다. 프로그램을 다시 시작합니다.");
   };
 
   const lastMirror = backupSettings.lastMirror;
 
   return (
     <div className="h-full overflow-y-auto relative">
-      <LoadingOverlay isLoading={migrationLoading} message="데이터를 가져오는 중입니다..." absolute={false} />
       <LoadingOverlay isLoading={backupLoading || mirrorLoading} message="백업 중..." absolute={false} />
       <LoadingOverlay isLoading={restoreLoading} message="복원 중..." absolute={false} />
-      <LoadingOverlay isLoading={clearLoading} message="모든 데이터를 삭제 중..." absolute={false} />
 
       <div className="flex items-center gap-2 mb-6">
         <Database className="w-5 h-5 text-on-surface-muted" />
@@ -306,26 +226,6 @@ export function DatabaseSettings() {
             >
               <FolderOpen className="w-4 h-4" />
               폴더 열기
-            </button>
-          </div>
-        </section>
-
-        {/* 레거시 데이터 가져오기 */}
-        <section className="bg-surface-card rounded-lg border border-border-default p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <div>
-              <h4 className="text-sm font-semibold text-on-surface">이전 버전 데이터 가져오기</h4>
-              <p className="text-sm text-on-surface-muted mt-1">
-                예전에 쓰던 고객관리 프로그램의 데이터 파일(customer.db)을 골라 고객과 작업 내역을 가져옵니다.
-              </p>
-            </div>
-            <button
-              onClick={handleLegacyMigration}
-              disabled={migrationLoading}
-              className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-primary-700 dark:text-primary-300 border border-primary-200 dark:border-primary-800 rounded-lg hover:bg-primary-50 dark:hover:bg-primary-950 transition-colors cursor-pointer disabled:opacity-50"
-            >
-              <History className="w-4 h-4" />
-              {migrationLoading ? "가져오는 중..." : "데이터 가져오기"}
             </button>
           </div>
         </section>
@@ -453,15 +353,16 @@ export function DatabaseSettings() {
               </div>
             </div>
             <button
-              onClick={handleClearAllData}
-              disabled={clearLoading}
+              onClick={() => setClearOpen(true)}
               className="flex items-center gap-2 px-4 py-2 text-sm font-bold text-danger-600 dark:text-danger-400 border border-danger-200 dark:border-danger-800 rounded-lg hover:bg-danger-50 dark:hover:bg-danger-950 transition-colors cursor-pointer disabled:opacity-50"
             >
-              {clearLoading ? "삭제 중..." : "전체 데이터 삭제"}
+              전체 데이터 삭제
             </button>
           </div>
         </section>
       </div>
+
+      <ClearAllDataDialog open={clearOpen} onClose={() => setClearOpen(false)} onConfirm={handleClearAllData} />
     </div>
   );
 }

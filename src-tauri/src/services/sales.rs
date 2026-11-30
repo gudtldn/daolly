@@ -388,7 +388,10 @@ pub async fn get_revenue_summary<Tz: TimeZone>(
     Ok(summary)
 }
 
-/// 기간 중 입금 내역 (고객명, 접수 내용 포함)
+/// 고객 행이 없는 예전 기록에 보여 줄 이름
+const NO_CUSTOMER: &str = "고객 정보 없음";
+
+/// 기간 중 입금 내역 (고객명, 접수 내용 포함). 합계는 `get_revenue_summary`의 입금 합계와 같습니다.
 pub async fn list_payment_records<Tz: TimeZone>(
     db: &DatabaseConnection,
     from: Option<NaiveDate>,
@@ -400,7 +403,8 @@ pub async fn list_payment_records<Tz: TimeZone>(
         .filter(payment::Column::VoidedAt.is_null())
         .join(JoinType::InnerJoin, payment::Relation::WorkItem.def())
         .filter(work_item::Column::DeletedAt.is_null())
-        .join(JoinType::InnerJoin, work_item::Relation::Customer.def())
+        // 고객 정보가 없는 예전 기록도 빠뜨리지 않음 (목록 합계가 입금 합계와 같도록)
+        .join(JoinType::LeftJoin, work_item::Relation::Customer.def())
         .select_also(work_item::Entity)
         .select_also(customer::Entity);
 
@@ -417,7 +421,9 @@ pub async fn list_payment_records<Tz: TimeZone>(
     let records = results
         .into_iter()
         .map(|(p, wi, cust)| {
-            let customer_name = cust.map(|c| c.name).unwrap_or_default();
+            let customer_name = cust
+                .map(|c| c.name)
+                .unwrap_or_else(|| NO_CUSTOMER.to_owned());
             let customer_id = wi.as_ref().map(|w| w.customer_id).unwrap_or(0);
             let description = wi.as_ref().and_then(|w| w.description.clone());
             // 기간 시작 전에 접수된 건에 대한 입금이면 미수 수납
@@ -645,6 +651,80 @@ mod tests {
             .unwrap();
         assert_eq!(records[0].customer_name, "고객");
         assert!(list_unpaid_records(&db).await.unwrap().is_empty());
+    }
+
+    /// 입금 내역 합계는 언제나 매출 요약의 입금 합계와 같음
+    /// (지운 고객, 고객 행이 없는 예전 결제, 취소·정정한 결제가 섞여 있어도)
+    #[tokio::test]
+    async fn payment_records_add_up_to_actual_income() {
+        let db = setup_test_db().await.unwrap();
+        let cid = customers::create(&db, "고객".into(), None, None)
+            .await
+            .unwrap()
+            .id;
+        let gone = customers::create(&db, "지운 고객".into(), None, None)
+            .await
+            .unwrap()
+            .id;
+        let a = item(&db, cid, 10000, kst_at(24, 9, 0)).await;
+        let b = item(&db, gone, 8000, kst_at(17, 9, 0)).await;
+        let paid = payments::create(&db, a, 3000, Some("card".into()), Some(kst_at(24, 9, 1)))
+            .await
+            .unwrap();
+        payments::update(&db, paid.id, 4000, Some("cash".into()), None)
+            .await
+            .unwrap();
+        let voided = payments::create(&db, a, 1000, Some("cash".into()), Some(kst_at(24, 10, 0)))
+            .await
+            .unwrap();
+        payments::delete(&db, voided.id).await.unwrap();
+        payments::create(
+            &db,
+            b,
+            8000,
+            Some("transfer".into()),
+            Some(kst_at(24, 18, 0)),
+        )
+        .await
+        .unwrap();
+        customers::delete(&db, gone).await.unwrap();
+        // 예전 버전에서 고객 행 없이 남은 접수와 결제
+        db.execute_unprepared("PRAGMA foreign_keys = OFF")
+            .await
+            .unwrap();
+        db.execute_unprepared(&format!(
+            "INSERT INTO work_items (id, customer_id, status, price, paid_amount, received_at, created_at, last_modified_at)
+             VALUES (900, 777, 'PickedUp', 2000, 2000, '{r}', '{r}', '{r}');
+             INSERT INTO payments (work_item_id, amount, method, paid_at, created_at)
+             VALUES (900, 2000, 'credit', '{p}', '{p}');",
+            r = kst_at(20, 9, 0),
+            p = kst_at(24, 12, 0),
+        ))
+        .await
+        .unwrap();
+        db.execute_unprepared("PRAGMA foreign_keys = ON")
+            .await
+            .unwrap();
+
+        let summary = get_revenue_summary(&db, day(24), day(24), &kst())
+            .await
+            .unwrap();
+        let records = list_payment_records(&db, day(24), day(24), &kst())
+            .await
+            .unwrap();
+        assert_eq!(summary.actual_income, 14000);
+        assert_eq!(
+            records.iter().map(|r| r.amount).sum::<i64>(),
+            summary.actual_income
+        );
+        assert_eq!(records.len(), 3);
+        assert!(
+            records
+                .iter()
+                .any(|r| r.customer_name == "지운 고객" && r.is_back_payment)
+        );
+        assert!(records.iter().any(|r| r.customer_name == NO_CUSTOMER));
+        assert_eq!(summary.other_income, 2000);
     }
 
     /// 취소한 접수와 결제는 매출·입금에서 빠짐

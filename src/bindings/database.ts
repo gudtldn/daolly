@@ -3,6 +3,7 @@ import type {
   BackupInfo,
   BackupOutcome,
   BackupSettings,
+  DataCounts,
   StartupNotice,
   StartupStatus,
 } from "@/types";
@@ -58,11 +59,13 @@ export const databaseApi = {
     return invoke("take_startup_notices");
   },
 
-  migrateFromLegacy(legacyPath: string): Promise<void> {
-    return invoke("migrate_from_legacy", { legacyPath });
+  /** 전체 삭제 확인 창에 보여 줄 데이터 수 (삭제·취소한 기록은 빼고) */
+  getDataCounts(): Promise<DataCounts> {
+    return invoke("get_data_counts");
   },
 
-  clearAllData(): Promise<void> {
-    return invoke("clear_all_data");
+  /** 모든 데이터를 지우고 다시 시작합니다. `confirm`이 '전체 삭제'가 아니면 서버가 거부합니다. */
+  clearAllData(confirm: string): Promise<void> {
+    return invoke("clear_all_data", { confirm });
   },
 };

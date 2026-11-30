@@ -37,40 +37,23 @@ fn open_folder(app: &tauri::AppHandle, dir: &std::path::Path) -> CmdResult<()> {
         .map_err(|e| AppError::file("파일 탐색기로 폴더를 열지 못했습니다.", e))
 }
 
-/// 이전 버전 데이터(customer.db)를 현재 DB로 마이그레이션합니다.
+/// 전체 삭제 확인 창에 보여 줄 데이터 수
 #[tauri::command]
-pub async fn migrate_from_legacy(
-    app: tauri::AppHandle,
+pub async fn get_data_counts(
     db: State<'_, DatabaseConnection>,
-    legacy_path: std::path::PathBuf,
-) -> CmdResult<()> {
-    let dir = data_dir(&app)?;
-
-    // 1. 현재 데이터 백업 (안전을 위해 명령 레이어에서 수행)
-    backup::create_backup(db.inner(), &dir, BackupKind::PreImport)
-        .await
-        .map_err(|e| backup_before("가져오기", e))?;
-
-    // 2. 서비스 레이어 호출하여 실제 마이그레이션 수행
-    services::migration::migrate_from_legacy(db.inner(), legacy_path)
-        .await
-        .map_err(|e| {
-            AppError::file(
-                "이전 프로그램의 데이터를 가져오지 못했습니다. 선택한 파일이 이전 프로그램의 데이터 파일이 아니거나 손상되었을 수 있습니다. 지금 데이터는 바뀌지 않았습니다.",
-                e,
-            )
-        })?;
-
-    // 3. 앱 재시작
-    app.restart();
+) -> CmdResult<services::migration::DataCounts> {
+    Ok(services::migration::data_counts(db.inner()).await?)
 }
 
 /// 모든 데이터를 삭제합니다. 삭제 전 백업을 수행합니다.
 #[tauri::command]
+/// `confirm`은 화면에서 입력한 확인 문구로, `전체 삭제`가 아니면 지우지 않습니다.
 pub async fn clear_all_data(
     app: tauri::AppHandle,
     db: State<'_, DatabaseConnection>,
+    confirm: String,
 ) -> CmdResult<()> {
+    services::migration::check_clear_confirm(&confirm)?;
     let dir = data_dir(&app)?;
 
     // 1. 현재 데이터 백업
