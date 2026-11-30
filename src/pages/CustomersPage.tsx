@@ -64,6 +64,13 @@ const STATUS_CONFIG: Record<WorkItemStatus, { label: string; cls: string; title:
   PickedUp: { label: "수령", cls: "bg-secondary-200 text-secondary-600 dark:bg-secondary-700 dark:text-secondary-300", title: "수령: 고객이 찾아감" },
 };
 
+/** 상태를 바꾸다 실패했을 때의 알림 제목 */
+const STATUS_FAILED: Record<WorkItemStatus, string> = {
+  Received: "'접수'로 바꾸지 못했습니다",
+  Completed: "'완료'로 바꾸지 못했습니다",
+  PickedUp: "'수령'으로 바꾸지 못했습니다",
+};
+
 function StatusBadge({ status }: { status: WorkItemStatus }) {
   const c = STATUS_CONFIG[status];
   if (!c) return null;
@@ -777,7 +784,7 @@ export function CustomersPage() {
             loadUnpaid();
             toast.success(`"${deleted.name}" 고객을 되돌렸습니다.`);
           } catch (e) {
-            toastError("되돌리지 못했습니다", e);
+            toastError("고객 삭제를 되돌리지 못했습니다", e);
           }
         },
       },
@@ -830,7 +837,7 @@ export function CustomersPage() {
             loadUnpaid();
             toast.success(`"${item.description}" 작업을 되돌렸습니다.`);
           } catch (e) {
-            toastError("되돌리지 못했습니다", e);
+            toastError("작업 삭제를 되돌리지 못했습니다", e);
           }
         },
       },
@@ -841,7 +848,7 @@ export function CustomersPage() {
     try {
       await useWorkItemStore.getState().updateStatus(id, status);
     } catch (e) {
-      toastError("상태를 바꾸지 못했습니다", e);
+      toastError(STATUS_FAILED[status], e);
       return;
     }
     loadUnpaid();
@@ -856,7 +863,7 @@ export function CustomersPage() {
     try {
       full = await workItemApi.get(id);
     } catch (e) {
-      toastError("작업을 열지 못했습니다", e);
+      toastError("작업 내용을 불러오지 못했습니다", e);
       return;
     }
     setWiCardMode("edit");
