@@ -647,13 +647,13 @@ function OrderPanel({
   }, [categories]);
 
   useEffect(() => {
-    Promise.all([categoryApi.list(), priceItemApi.list()]).then(
-      ([cats, pItems]) => {
+    Promise.all([categoryApi.list(), priceItemApi.list()])
+      .then(([cats, pItems]) => {
         setCategories(cats);
         setPriceItems(pItems);
         if (cats.length > 0) setActiveCatId(cats[0].id);
-      },
-    );
+      })
+      .catch((e: unknown) => toastError("단가표를 불러오지 못했습니다", e));
   }, []);
 
   const navigate = useNavigate();

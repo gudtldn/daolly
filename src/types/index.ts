@@ -40,6 +40,7 @@ export type {
   MirrorStatus,
   BackupOutcome,
   BackupSettings,
+  DataCounts,
   StartupNotice,
   StartupStatus,
 } from "./backup";

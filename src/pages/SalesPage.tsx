@@ -1,4 +1,4 @@
-import { TrendingUp, Receipt, Clock } from "lucide-react";
+import { TrendingUp, ArrowDownCircle, Clock } from "lucide-react";
 import { SummaryTab } from "@/pages/sales/SummaryTab";
 import { TransactionsTab } from "@/pages/sales/TransactionsTab";
 import { UnpaidTab } from "@/pages/sales/UnpaidTab";
@@ -6,7 +6,7 @@ import { useUIStore } from "@/stores/uiStore";
 
 const TABS = [
   { id: "summary", label: "매출 요약", icon: TrendingUp },
-  { id: "transactions", label: "거래 내역", icon: Receipt },
+  { id: "transactions", label: "입금 내역", icon: ArrowDownCircle },
   { id: "unpaid", label: "미수금 관리", icon: Clock },
 ] as const;
 

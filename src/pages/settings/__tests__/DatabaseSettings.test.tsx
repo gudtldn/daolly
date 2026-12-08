@@ -12,7 +12,7 @@ const api = vi.hoisted(() => ({
   getBackupSettings: vi.fn(),
   setBackupMirrorDir: vi.fn(),
   takeStartupNotices: vi.fn(),
-  migrateFromLegacy: vi.fn(),
+  getDataCounts: vi.fn(),
   clearAllData: vi.fn(),
 }));
 
@@ -41,6 +41,7 @@ describe("DatabaseSettings", () => {
     api.getDbPath.mockResolvedValue("C:/data/daolly.db");
     api.listBackups.mockResolvedValue(backups);
     mockSettings({ mirrorDir: null, lastMirror: null });
+    api.getDataCounts.mockResolvedValue({ customers: 312, workItems: 4580, payments: 4102, priceItems: 48 });
   });
 
   it("백업 종류를 사람이 읽을 수 있는 이름으로 보여준다", async () => {
@@ -102,5 +103,44 @@ describe("DatabaseSettings", () => {
 
     await waitFor(() => expect(useDialogStore.getState().isOpen).toBe(false));
     expect(api.restore).not.toHaveBeenCalled();
+  });
+
+  it("예전 프로그램 데이터 가져오기 버튼은 없다", async () => {
+    render(<DatabaseSettings />);
+    await screen.findByText("2026.09.24 09:00:00");
+    expect(screen.queryByText("이전 버전 데이터 가져오기")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /데이터 가져오기/ })).not.toBeInTheDocument();
+  });
+
+  it("전체 삭제: 지울 양을 보여 주고, '전체 삭제'를 입력해야 실행된다", async () => {
+    const user = userEvent.setup();
+    api.clearAllData.mockResolvedValue(undefined);
+    render(<DatabaseSettings />);
+    await user.click(await screen.findByRole("button", { name: "전체 데이터 삭제" }));
+
+    expect(await screen.findByText("고객 312명")).toBeInTheDocument();
+    expect(screen.getByText("접수 4,580건")).toBeInTheDocument();
+    const confirm = screen.getByRole("button", { name: "모든 데이터 삭제" });
+    const input = screen.getByLabelText(/입력하세요/);
+
+    await user.type(input, "삭제");
+    expect(confirm).toBeDisabled();
+    await user.keyboard("{Enter}");
+    expect(api.clearAllData).not.toHaveBeenCalled();
+
+    await user.clear(input);
+    await user.type(input, "전체 삭제");
+    expect(confirm).toBeEnabled();
+    await user.click(confirm);
+    await waitFor(() => expect(api.clearAllData).toHaveBeenCalledWith("전체 삭제"));
+  });
+
+  it("전체 삭제: 취소하면 요청하지 않는다", async () => {
+    const user = userEvent.setup();
+    render(<DatabaseSettings />);
+    await user.click(await screen.findByRole("button", { name: "전체 데이터 삭제" }));
+    await user.click(await screen.findByRole("button", { name: "취소" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(api.clearAllData).not.toHaveBeenCalled();
   });
 });
