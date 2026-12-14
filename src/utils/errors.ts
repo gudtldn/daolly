@@ -17,7 +17,7 @@ export function isAppError(e: unknown): e is AppError {
 /** 사용자에게 보여 줄 수 있는 문장인지 (영문 원문이 아닌 한국어 문장) */
 const HANGUL = /[가-힣]/;
 
-const UNEXPECTED = "프로그램 안에서 예상하지 못한 오류가 생겼습니다. 계속되면 프로그램을 다시 시작해 주세요.";
+const UNEXPECTED = "계속되면 프로그램을 껐다 켜 주세요.";
 
 /** 화면에 보여줄 오류 문장. 영문 원문은 보여주지 않고 errorDetail로 넘깁니다. */
 export function errorMessage(e: unknown): string {

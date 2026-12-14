@@ -47,3 +47,11 @@ export type StartupStatus =
   | { state: "ready" }
   /** message: 왜 열지 못했는지(사용자용), detail: 오류 원문(개발자용) */
   | { state: "failed"; message: string; detail: string };
+
+/** 전체 삭제 확인 창에 보여 줄 데이터 수 (src-tauri/src/services/migration.rs) */
+export interface DataCounts {
+  customers: number;
+  workItems: number;
+  payments: number;
+  priceItems: number;
+}

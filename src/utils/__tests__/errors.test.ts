@@ -15,8 +15,8 @@ describe("errorMessage", () => {
   });
 
   it("영문 원문은 보여주지 않고 안내 문장으로 바꾼다", () => {
-    expect(errorMessage(new Error("Cannot read properties of undefined"))).toContain("예상하지 못한 오류");
-    expect(errorMessage({ foo: 1 })).toContain("예상하지 못한 오류");
+    expect(errorMessage(new Error("Cannot read properties of undefined"))).toBe("계속되면 프로그램을 껐다 켜 주세요.");
+    expect(errorMessage({ foo: 1 })).toBe("계속되면 프로그램을 껐다 켜 주세요.");
   });
 });
 

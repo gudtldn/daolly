@@ -23,10 +23,13 @@ import {
   PresetId,
   getDateRange,
   PaymentMethodBadge,
+  BACK_PAYMENT_LABEL,
+  currentReceptionLabel,
 } from "@/pages/sales/salesUtils";
 import { useUIStore } from "@/stores/uiStore";
 import { ErrorDetails } from "@/components/ErrorDetails";
 import { errorDetail, errorMessage } from "@/utils/errors";
+import { reportError } from "@/utils/logging";
 
 const EMPTY_SUMMARY: RevenueSummary = {
   totalSales: 0,
@@ -73,6 +76,7 @@ export function SummaryTab() {
 
   const activeRange = useMemo(() => customRange ?? getDateRange(period), [customRange, period]);
   const isMultiDay = activeRange.from !== activeRange.to;
+  const currentLabel = currentReceptionLabel(activeRange);
 
   const loadData = useCallback(async () => {
     try {
@@ -100,10 +104,16 @@ export function SummaryTab() {
   }, [loadData]);
 
   useEffect(() => {
-    void salesApi.listWeeklyChart().then(setChartData);
+    salesApi
+      .listWeeklyChart()
+      .then(setChartData)
+      .catch((e: unknown) => {
+        reportError("weeklyChart", e);
+        setError(e);
+      });
   }, []);
 
-  // 수입 분석 (당일분 vs 미수분, 결제 수단별)은 서버가 기간 전체로 집계한 값을 사용
+  // 이번 기간 접수분과 지난 접수 잔금, 결제 수단별 금액은 서버가 기간 전체로 집계한 값을 사용
   const currentPaymentIncome = summary.actualIncome - summary.backPaymentIncome;
   const cashTransferIncome = summary.cashIncome + summary.transferIncome;
 
@@ -185,12 +195,12 @@ export function SummaryTab() {
           </div>
           <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5">
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-bold text-on-surface-muted">당일 결제</span>
+              <span className="text-xs font-bold text-on-surface-muted">{currentLabel}</span>
               <span className="text-sm font-bold text-primary-600/90 dark:text-primary-400">{currentPaymentIncome.toLocaleString()}원</span>
             </div>
             <div className="w-px h-3 bg-border-default/60 self-center" />
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-bold text-on-surface-muted">미수 수납</span>
+              <span className="text-xs font-bold text-on-surface-muted">{BACK_PAYMENT_LABEL}</span>
               <span className="text-sm font-bold text-primary-600/90 dark:text-primary-400">{summary.backPaymentIncome.toLocaleString()}원</span>
             </div>
           </div>
@@ -315,7 +325,7 @@ export function SummaryTab() {
                   }`}
                 >
                   <ArrowDownCircle className="w-3.5 h-3.5" />
-                  입금 내역
+                  입금
                 </button>
                 <button
                   onClick={() => setRightTab("receptions")}
@@ -324,7 +334,7 @@ export function SummaryTab() {
                   }`}
                 >
                   <LayoutList className="w-3.5 h-3.5" />
-                  접수 내역
+                  접수
                 </button>
               </div>
               <span className="text-xs text-on-surface-muted font-medium">({periodLabel})</span>
@@ -392,9 +402,9 @@ export function SummaryTab() {
                           <td className="px-4 py-3 text-on-surface truncate max-w-[200px]">{r.description ?? "-"}</td>
                           <td className="px-4 py-3 text-center">
                             {r.isBackPayment ? (
-                              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/30 dark:text-indigo-400 text-xs font-bold"><History className="w-3 h-3" /> 미수 수납</span>
+                              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/30 dark:text-indigo-400 text-xs font-bold whitespace-nowrap"><History className="w-3 h-3" /> {BACK_PAYMENT_LABEL}</span>
                             ) : (
-                              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-300 text-xs font-bold"><Receipt className="w-3 h-3" /> 당일 결제</span>
+                              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-300 text-xs font-bold whitespace-nowrap"><Receipt className="w-3 h-3" /> {currentLabel}</span>
                             )}
                           </td>
                           <td className="px-4 py-3 text-center"><PaymentMethodBadge method={r.method as any ?? "credit"} /></td>

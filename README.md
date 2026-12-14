@@ -65,6 +65,19 @@ npm run tauri dev
 4. 드래프트의 설치 파일을 직접 설치해 실제 데이터 사본으로 기동·마이그레이션을 확인합니다.
 5. 확인이 끝나면 드래프트를 게시합니다. 게시한 뒤에야 설치된 앱의 자동 업데이트에 노출됩니다.
 
+### 예전 프로그램 데이터 가져오기 (개발자용)
+
+예전 고객관리 프로그램의 `customer.db`를 가져오는 기능은 잘못 누르면 지금 장부를 통째로 바꿔서
+0.3.1부터 화면에서 뺐습니다. 다시 필요하면 개발자 PC에서 프로그램을 끈 뒤 복사한 사본으로 실행합니다.
+```powershell
+cd src-tauri
+$env:DAOLLY_LEGACY_DB="C:\old\customer.db"; $env:DAOLLY_TARGET_DB="C:\work\daolly.db"
+cargo test legacy_import_tool -- --ignored --nocapture
+```
+- 대상 DB의 고객·접수·결제를 모두 지우고 예전 파일 내용으로 채웁니다. 대상에 이미 고객·접수가 있으면
+  멈추고, 그래도 바꾸려면 `DAOLLY_LEGACY_FORCE=1`을 함께 지정합니다.
+- 대상 DB는 가져오기 전에 같은 폴더의 `backups/`에 백업합니다. (`src-tauri/src/legacy_import.rs`)
+
 ### 사용 기록 (개선할 곳 찾기)
 
 프로그램을 어떻게 쓰는지 가게 PC의 로그 폴더에만 남깁니다. 밖으로 보내지 않으며, 필요하면

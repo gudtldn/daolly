@@ -12,6 +12,9 @@ mod usage;
 pub mod test_helpers;
 
 #[cfg(test)]
+mod legacy_import;
+
+#[cfg(test)]
 mod rehearsal;
 
 use std::time::Duration;
@@ -228,7 +231,7 @@ pub fn run() {
             commands::database::take_startup_notices,
             commands::database::get_startup_status,
             commands::database::open_log_folder,
-            commands::database::migrate_from_legacy,
+            commands::database::get_data_counts,
             commands::database::clear_all_data,
             // sales
             commands::sales::list_sales_records,
